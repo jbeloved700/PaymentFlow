@@ -189,7 +189,7 @@ jobs:
         run: cd frontend && npm ci
       - name: Build frontend (next build)
         run: cd frontend && npm run build
-      - name: Check bundle budgets
+      - name: Enforce per-route bundle budgets (config-gated)
         run: node scripts/bundle-budget.js
       - name: Upload bundle manifest
         if: always()
@@ -199,11 +199,14 @@ jobs:
           path: frontend/.next/build-manifest.json
           retention-days: 14
 
-  # ── #677: Bundle size budget enforcement ────────────────────────────────
-  # Validates the bundle budget config exists and is well-formed, then checks
-  # actual gzipped entrypoint sizes against the budgets defined in
-  # frontend/bundle-budget.json (main: 300 KB, per-route chunk: 100 KB).
-  # The HTML treemap is uploaded as an artifact for 30-day retention.
+  # ── #677 / #866: Bundle size budget enforcement ──────────────────────────
+  # Validates the reviewed budget config (frontend/bundle-budget.json) is
+  # well-formed, then enforces BOTH the aggregate gzipped entrypoint budgets
+  # (main: 300 KB, per-route chunk: 100 KB) and the per-route initial-JS
+  # budgets defined in the config's routes map (each with an explicit
+  # headroomPercent). Oversized routes list their top contributing chunk
+  # modules in the job summary via GitHub annotations. The HTML treemap is
+  # uploaded as an artifact for 30-day retention.
   bundle-budget:
     name: Frontend bundle size budget
     runs-on: ubuntu-latest
@@ -224,7 +227,9 @@ jobs:
         run: cd frontend && npm ci
       - name: Build frontend with bundle analysis
         run: cd frontend && ANALYZE=true npm run build
-      - name: Enforce bundle size budgets
+      - name: Enforce per-route bundle budgets
+        run: node scripts/bundle-budget.js
+      - name: Enforce aggregate gzipped entrypoint budgets
         run: node scripts/check-bundle-budget.js
       - name: Upload bundle report artifact
         if: always()
@@ -619,53 +624,14 @@ jobs:
           path: reports/cross-browser
           retention-days: 14
 
-  # ── #91: API schema regression ───────────────────────────────────────────
-  api-schema-regression:
-    name: API schema regression
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v6
-        with:
-          node-version-file: '.nvmrc'
-      - uses: actions/cache@v6
-        with:
-          path: |
-            node_modules
-            backend/node_modules
-          key: ${{ runner.os }}-node-${{ hashFiles('**/package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-node-
-      - run: npm ci
-      - run: cd backend && npm ci && cd ..
-      - name: Run API schema regression tests
-        run: npx jest tests/api-schema/ --forceExit
+  # ── #91 / #656: API schema regression ────────────────────────────────────
+  # A single canonical job — the earlier duplicate #91 block was removed so
+  # the workflow YAML parses (duplicate job keys broke js-yaml consumers).
+  # The full #656 definition with its pinned golden snapshot lives below.
 
-  # ── #90: Cross-browser smoke matrix ─────────────────────────────────────
-  cross-browser-smoke:
-    name: Cross-browser smoke matrix
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v6
-        with:
-          node-version-file: '.nvmrc'
-      - uses: actions/cache@v6
-        with:
-          path: node_modules
-          key: ${{ runner.os }}-node-${{ hashFiles('package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-node-
-      - run: npm ci
-      - name: Run cross-browser smoke matrix
-        run: npx jest tests/smoke/ --forceExit
-      - name: Upload smoke test artifacts
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: smoke-screenshots
-          path: test-results/smoke/
-          retention-days: 7
+  # ── #90 / #653: Cross-browser smoke matrix ───────────────────────────────
+  # Canonical definition is the matrix job further below; the earlier plain
+  # duplicate was removed so the workflow parses under strict YAML loaders.
 
   # ── #60: Local contract simulation ──────────────────────────────────────
   # Runs representative Soroban contract transaction simulations using the
