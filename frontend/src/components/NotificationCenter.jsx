@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/router';
 import { useAdminAuthContext } from '../hooks/AdminAuthContext';
 import { DISPLAY_MODE, formatTimestamp } from '../utils/dateTime';
+import { openCookieSseStream } from '../utils/sseCookieStream';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
 
@@ -174,31 +175,32 @@ export default function NotificationCenter() {
   }, [open, fetchUnreadCount]);
 
   // ── Push delivery via SSE ────────────────────────────────────────────────
-
+  // Issue #863: the notification stream is opened with the cookie-authenticated
+  // fetch client. The httpOnly session cookie authenticates the request, the
+  // URL carries no query parameters, and reconnects resume via Last-Event-ID.
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const schoolId = localStorage.getItem('schoolId');
     if (!schoolId) return;
 
-    let es;
+    let stream;
     try {
-      es = new EventSource(`${API_URL}/payments/events?schoolId=${encodeURIComponent(schoolId)}`, {
-        withCredentials: true,
-      });
-
-      const handlePush = () => {
+      const handlePush = ({ event, data }) => {
+        if (event === 'sse.degraded' || event === 'sse.recovered') return;
+        void data;
         fetchUnreadCount();
         if (open) fetchNotifications(1, unreadOnly);
       };
 
-      es.addEventListener('payment', handlePush);
-      es.addEventListener('dispute.created', handlePush);
-      es.addEventListener('dispute.updated', handlePush);
-      es.addEventListener('notification.created', handlePush);
+      stream = openCookieSseStream({
+        url: `${API_URL}/payments/events`,
+        events: ['payment', 'dispute.created', 'dispute.updated', 'notification.created'],
+        onEvent: handlePush,
+      });
     } catch { /* non-fatal */ }
 
     return () => {
-      if (es) es.close();
+      if (stream) stream.close();
     };
   }, [fetchUnreadCount, fetchNotifications, open, unreadOnly]);
 
