@@ -6,6 +6,8 @@
  * and formats chart data for CSV export.
  */
 
+import { assetDecimalsFor, fiatDecimalsFor } from "./formatCurrency";
+
 const PALETTE = [
   "#4f46e5", // Indigo
   "#06b6d4", // Cyan
@@ -42,7 +44,8 @@ export function transformVolumeTrend(data = [], fiatRate = 0.12, width = 600, he
 
   const items = data.map((d) => {
     const xlm = Number(d.totalAmount) || 0;
-    const fiat = parseFloat((xlm * fiatRate).toFixed(2));
+    // Raw product (issue #864) — rounding is a display concern only.
+    const fiat = xlm * fiatRate;
     return {
       date: d.date,
       count: d.paymentCount || 0,
@@ -153,7 +156,8 @@ export function transformCategorySplit(data = [], cx = 120, cy = 120, radius = 9
 
   return {
     items,
-    totalAmount: parseFloat(totalAmount.toFixed(2)),
+    // Raw total (issue #864): totals sum exactly; display rounds via the formatter.
+    totalAmount,
     isEmpty: false,
   };
 }
@@ -211,8 +215,14 @@ export function formatChartCsv({
   startDate = "",
   endDate = "",
   fiatCurrency = "USD",
+  assetCode = "XLM",
 } = {}) {
   const lines = [];
+  // Display precision derived from asset/currency metadata (issue #864).
+  const assetDp = assetDecimalsFor(assetCode);
+  const fiatDp = fiatDecimalsFor(fiatCurrency);
+  const assetFmt = (v) => (Number(v) || 0).toFixed(assetDp);
+  const fiatFmt = (v) => (Number(v) || 0).toFixed(fiatDp);
 
   // Header & Date filter
   lines.push("PAYMENTFLOW SCHOOL FINANCE ANALYTICS REPORT");
@@ -227,7 +237,7 @@ export function formatChartCsv({
     lines.push("No data recorded for this range");
   } else {
     for (const row of volumeData) {
-      lines.push(`"${row.date}",${row.count || row.paymentCount || 0},${(row.xlm ?? row.totalAmount ?? 0).toFixed(2)},${(row.fiat ?? 0).toFixed(2)}`);
+      lines.push(`"${row.date}",${row.count || row.paymentCount || 0},${assetFmt(row.xlm ?? row.totalAmount ?? 0)},${fiatFmt(row.fiat ?? 0)}`);
     }
   }
   lines.push("");
@@ -239,7 +249,7 @@ export function formatChartCsv({
     lines.push("No data recorded for this range");
   } else {
     for (const cat of categoryData) {
-      lines.push(`"${cat.category}",${(cat.amount ?? cat.totalAmount ?? 0).toFixed(2)},${(cat.percent ?? 0).toFixed(1)}%`);
+      lines.push(`"${cat.category}",${assetFmt(cat.amount ?? cat.totalAmount ?? 0)},${(cat.percent ?? 0).toFixed(1)}%`);
     }
   }
   lines.push("");
@@ -251,7 +261,7 @@ export function formatChartCsv({
     lines.push("No data recorded for this range");
   } else {
     for (const c of classData) {
-      lines.push(`"${c.className || c.class}",${(c.collected ?? c.paid ?? 0).toFixed(2)},${(c.outstanding ?? c.unpaid ?? 0).toFixed(2)},${(c.rate ?? c.completionRate ?? 0).toFixed(1)}%`);
+      lines.push(`"${c.className || c.class}",${assetFmt(c.collected ?? c.paid ?? 0)},${assetFmt(c.outstanding ?? c.unpaid ?? 0)},${(c.rate ?? c.completionRate ?? 0).toFixed(1)}%`);
     }
   }
 

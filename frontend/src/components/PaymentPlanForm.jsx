@@ -4,6 +4,7 @@ import { createPaymentPlan, getPaymentPlan, cancelPaymentPlan } from "../service
 import { useAbortController } from "../hooks/useAbortController";
 import { IconAlertTriangle, IconCheck, IconX } from "./Icons";
 import TimestampDisplay from "./TimestampDisplay";
+import { formatAssetAmount } from "../utils/formatCurrency";
 
 export default function PaymentPlanForm({ student, onClose, onSave }) {
   const { t } = useTranslation();
@@ -216,7 +217,7 @@ export default function PaymentPlanForm({ student, onClose, onSave }) {
                   {t("paymentPlan.totalAmount")}
                 </div>
                 <div style={{ fontSize: "1.25rem", fontWeight: 700, marginTop: "0.25rem" }}>
-                  {plan.totalAmount.toFixed(2)} XLM
+                  {formatAssetAmount(plan.totalAmount, "XLM")}
                 </div>
               </div>
               <div>
@@ -238,7 +239,7 @@ export default function PaymentPlanForm({ student, onClose, onSave }) {
                   {t("paymentPlan.paidTotal")}
                 </div>
                 <div style={{ fontSize: "1.25rem", fontWeight: 700, marginTop: "0.25rem" }}>
-                  {plan.totalPaid?.toFixed(2) || 0} / {plan.totalAmount?.toFixed(2) || 0} XLM
+                  {formatAssetAmount(plan.totalPaid ?? 0, "XLM")} / {formatAssetAmount(plan.totalAmount, "XLM")}
                 </div>
               </div>
               <div>
@@ -246,7 +247,7 @@ export default function PaymentPlanForm({ student, onClose, onSave }) {
                   {t("paymentPlan.remaining")}
                 </div>
                 <div style={{ fontSize: "1.25rem", fontWeight: 700, marginTop: "0.25rem", color: "var(--warning)" }}>
-                  {plan.remainingBalance?.toFixed(2) || 0} XLM
+                  {formatAssetAmount(plan.remainingBalance ?? 0, "XLM")}
                 </div>
               </div>
             </div>
@@ -271,7 +272,7 @@ export default function PaymentPlanForm({ student, onClose, onSave }) {
                     <div style={{ fontWeight: 600, color: "var(--text-muted)" }}>#{i + 1}</div>
                     <div>
                       <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{t("paymentPlan.amount")}</div>
-                      <div style={{ fontWeight: 600 }}>{inst.amount?.toFixed(2) || 0} XLM</div>
+                      <div style={{ fontWeight: 600 }}>{formatAssetAmount(inst.amount ?? 0, "XLM")}</div>
                     </div>
                     <div>
                       <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{t("paymentPlan.dueDate")}</div>
